@@ -245,6 +245,7 @@ def apply_default_ai_settings() -> None:
         set_gemma_tier_defaults,
         set_local_tier_defaults,
         set_small_model_timeouts,
+        switch_default_models_to_claude,
     )
 
     set_ai_pricing_defaults.execute()
@@ -252,6 +253,7 @@ def apply_default_ai_settings() -> None:
     set_gemma_tier_defaults.execute()
     set_local_tier_defaults.execute()
     set_small_model_timeouts.execute()
+    switch_default_models_to_claude.execute()  # en dernier : convertit les anciens défauts Gemini posés par les patchs ci-dessus
 
 
 def after_install() -> None:

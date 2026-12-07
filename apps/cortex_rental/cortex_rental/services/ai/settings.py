@@ -12,23 +12,24 @@ DOCTYPE = "Cortex AI Settings"
 # Valeurs par défaut : le modèle et les prix se changent dans les réglages, jamais dans le code.
 DEFAULTS: Dict[str, Any] = {
     "enabled": 1,
-    "model": "gemini-3.8-flash",
+    "model": "claude-haiku-5-5",
     "fallback_model": "",
     "temperature": 0.2,
     "max_output_tokens": 1024,
     "max_tool_steps": 5,
     "timeout_seconds": 60,
-    "price_input_per_mtok": 0.75,
-    "price_output_per_mtok": 3.75,
+    "price_input_per_mtok": 0.10,
+    "price_output_per_mtok": 0.50,
     "default_monthly_budget": 60.0,
     "default_monthly_token_cap": 0,
     "warn_percent": 80,
-    # Au plafond : modèle économique (Gemini 3.1 Flash-Lite, 0,25 $ / 1,50 $ par M de jetons) jusqu'à 150 % du budget.
-    "economy_model": "gemini-3.1-flash-lite",
-    "economy_price_input_per_mtok": 0.25,
-    "economy_price_output_per_mtok": 1.50,
+    # Au plafond : modèle économique (Claude Haiku 5.5, 0,10 $ / 0,50 $ par M de jetons) jusqu'à 150 % du budget.
+    "economy_model": "claude-haiku-5-5",
+    "economy_price_input_per_mtok": 0.10,
+    "economy_price_output_per_mtok": 0.50,
     "economy_cap_percent": 150,
-    # Modèles Cortex : trois niveaux de puissance et de prix. Les identifiants et les prix se changent dans les réglages.
+    # Modèles Cortex (décision de Kael, 2026-12-07 : Claude partout) : Rapide = Haiku 5.5, Équilibré = Sonnet 5.5, Avancé =
+    # Opus 5.5. Les identifiants et les prix se changent dans les réglages; la clé est celle d'Anthropic.
     "default_tier": "rapide",
     "tier_rapide_enabled": 1,
     "tier_equilibre_enabled": 1,
@@ -44,14 +45,15 @@ DEFAULTS: Dict[str, Any] = {
     "tier_luna_model": "gpt-6-luna",
     "tier_luna_price_input": 0.1,
     "tier_luna_price_output": 0.5,
-    # Gemma 4 (Google, modèle ouvert) par l'API Gemini, avec la même clé Gemini. Prix à 0 : tarif NON confirmé.
-    "tier_gemma_enabled": 1,
+    # Gemma 4 (Google, modèle ouvert) par l'API Gemini, avec la même clé Gemini. Prix à 0 : tarif NON confirmé. Éteint par défaut
+    # depuis le passage à Claude (code gardé : un site peut le rallumer).
+    "tier_gemma_enabled": 0,
     "tier_gemma_model": "gemma-4-26b-a4b-it",
     "tier_gemma_price_input": 0.0,
     "tier_gemma_price_output": 0.0,
     # Gemma 4 LOCAL (Docker Model Runner, `ai/gemma4`) : le modèle tourne chez nous, sans clé ni coût par jeton. N'est offert
     # que si l'adresse du runner est réglée (clé de site `cortex_ai_local_base_url`).
-    "tier_local_enabled": 1,
+    "tier_local_enabled": 0,
     "tier_local_model": "ai/gemma4",
     "tier_local_price_input": 0.0,
     "tier_local_price_output": 0.0,
@@ -61,10 +63,16 @@ DEFAULTS: Dict[str, Any] = {
     "tier_local_timeout_seconds": 600,
 }
 
-# Identifiants et prix vérifiés auprès des fournisseurs le 2026-10-07 (pages officielles Anthropic et OpenAI, fiche
-# Gemini API). Un identifiant annoncé n'est pas une preuve de disponibilité : les prix sont à revérifier avant chaque
-# changement de tarif (Gemini 3.8 Flash passe de 0,75 $ / 3,75 $ à 1,50 $ / 7,50 $ le 1er janvier 2027).
+# Identifiants et prix vérifiés auprès des fournisseurs (Anthropic : référence officielle de l'API, tableau du 2026-11-03;
+# OpenAI et Google : le 2026-10-07). Un identifiant annoncé n'est pas une preuve de disponibilité : les prix sont à
+# revérifier avant chaque changement de tarif.
 VERIFIED_MODELS = {
+    "claude-haiku-5-5": {
+        "provider": "Anthropic",
+        "input": 0.10,
+        "output": 0.50,
+        "note": "Prix pour une invite de 100 000 jetons ou moins (0,50 $ / 2,50 $ au-delà). Défaut de Cortex Rapide et du modèle économique.",
+    },
     "gemini-3.8-flash": {
         "provider": "Google",
         "input": 0.75,
@@ -105,11 +113,14 @@ TIER_KEYS = ("rapide", "equilibre", "avance", "luna", "gemma", "local")
 # Petits modèles : profil « compact » (consignes courtes, outils choisis selon la demande : services/ai/tool_routing.py).
 COMPACT_TIERS = ("gemma", "local")
 TIER_TEXT = {
-    "rapide": ("Cortex Rapide", "Réponses rapides au coût le plus bas : le bon choix pour la plupart des questions."),
-    "equilibre": ("Cortex Équilibré", "Meilleur compromis entre qualité des réponses et coût."),
+    "rapide": (
+        "Cortex Rapide",
+        "Claude Haiku : réponses rapides au coût le plus bas, le bon choix pour la plupart des questions.",
+    ),
+    "equilibre": ("Cortex Équilibré", "Claude Sonnet : meilleur compromis entre qualité des réponses et coût."),
     "avance": (
         "Cortex Avancé",
-        "Raisonnement le plus poussé, pour les demandes complexes. Consomme le budget plus vite.",
+        "Claude Opus : raisonnement le plus poussé, pour les demandes complexes. Consomme le budget plus vite.",
     ),
     "luna": ("Cortex Luna", "Très économique et grand contexte, pour les demandes simples et nombreuses."),
     "gemma": (

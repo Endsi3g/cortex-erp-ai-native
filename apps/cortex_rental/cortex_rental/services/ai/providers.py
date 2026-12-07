@@ -227,6 +227,23 @@ class GeminiProvider(LLMProvider):
         return AIProviderError(f"Le service d'IA a refusé la demande (erreur {exc.code}).", status=exc.code)
 
 
+CLAUDE_5 = re.compile(r"^claude-(haiku|sonnet|opus|fable|mythos)-5(-|$)")
+
+
+def claude_effort(model: str) -> str:
+    """Effort de réflexion (`output_config.effort`) par famille Claude 5 : frugal en jetons là où la vitesse compte, plus
+    poussé là où la qualité compte. Haiku `low`, Sonnet `medium`, Opus `high` (et au-delà). Vide pour les anciens
+    modèles (Haiku 4.5, Sonnet 4.5…), qui refusent ce paramètre."""
+    lowered = (model or "").strip().lower()
+    if not CLAUDE_5.match(lowered):
+        return ""
+    if "haiku" in lowered:
+        return "low"
+    if "sonnet" in lowered:
+        return "medium"
+    return "high"
+
+
 class AnthropicProvider(LLMProvider):
     """Anthropic Claude (API « Messages » avec appel d'outils)."""
 
@@ -265,14 +282,24 @@ class AnthropicProvider(LLMProvider):
             ],
         }
 
+    # La réflexion consomme du budget de `max_tokens` : un plafond trop bas (1 024) coupe la réponse en plein milieu.
+    MIN_MAX_TOKENS = 4096
+
     def request_body(self, system: str, messages: List[Any], tools: List[Dict[str, Any]]) -> Dict[str, Any]:
+        # Jamais de `temperature`, `top_p` ni `top_k` : les modèles Claude 5.5 refusent toute valeur modifiée (erreur 400) et
+        # l'API refuse ces champs même par défaut dès la version 2026-10-21. Omettre est toujours valide.
         body: Dict[str, Any] = {
             "model": self.model,
             "system": system,
             "messages": messages,
-            "max_tokens": self.max_output_tokens,
-            "temperature": self.temperature,
+            "max_tokens": max(self.max_output_tokens, self.MIN_MAX_TOKENS),
+            # Cache d'invite automatique : consignes + outils sont renvoyés à chaque étape de la boucle d'outils; une lecture
+            # en cache coûte une fraction du prix d'entrée. Sous le minimum cachable du modèle, l'API l'ignore sans erreur.
+            "cache_control": {"type": "ephemeral"},
         }
+        effort = claude_effort(self.model)
+        if effort:
+            body["output_config"] = {"effort": effort}
         if tools:
             body["tools"] = [
                 {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools
@@ -281,8 +308,6 @@ class AnthropicProvider(LLMProvider):
 
     def parse(self, payload: Dict[str, Any]) -> ProviderResult:
         content = payload.get("content") or []
-        if not content and payload.get("stop_reason") == "refusal":
-            raise AIProviderError("Le modèle n'a pas pu répondre à cette demande.")
         text_parts, calls = [], []
         for block in content:
             if block.get("type") == "text" and block.get("text"):
@@ -291,13 +316,24 @@ class AnthropicProvider(LLMProvider):
                 calls.append(
                     ToolCall(name=block.get("name", ""), args=block.get("input") or {}, id=block.get("id", ""))
                 )
+        if payload.get("stop_reason") == "refusal" and not calls:
+            # Les classificateurs de sécurité du fournisseur ont refusé : réponse HTTP 200 sans contenu utile, jamais un faux succès.
+            raise AIProviderError(
+                "Le modèle n'a pas pu répondre à cette demande. Reformulez-la ou choisissez un autre niveau."
+            )
         usage = payload.get("usage") or {}
+        # Les jetons du cache comptent comme des jetons d'entrée : le coût affiché n'est jamais sous-estimé (une lecture en
+        # cache coûte en réalité moins cher).
+        input_tokens = sum(
+            int(usage.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
         return ProviderResult(
             text="".join(text_parts).strip(),
             tool_calls=calls,
-            input_tokens=int(usage.get("input_tokens") or 0),
+            input_tokens=input_tokens,
             output_tokens=int(usage.get("output_tokens") or 0),
-            raw=content or None,
+            raw=content
+            or None,  # blocs de réflexion compris : à renvoyer tels quels, sinon l'API refuse l'historique modifié
         )
 
     def generate(self, system: str, messages: List[Any], tools: List[Dict[str, Any]]) -> ProviderResult:
