@@ -27,20 +27,24 @@ class TestLocalTier(unittest.TestCase):
         self.assertFalse(provider.requires_key)
 
     def test_tier_is_offered_only_when_the_runner_address_is_set(self):
-        rows = {t["key"]: t for t in ai_settings.tiers(values())}
+        rows = {t["key"]: t for t in ai_settings.tiers(values(tier_local_enabled=1))}
         self.assertFalse(rows["local"]["configured"])
-        rows = {t["key"]: t for t in ai_settings.tiers(values(local_base_url="http://127.0.0.1:12434/engines/v1"))}
+        url = "http://127.0.0.1:12434/engines/v1"
+        # Éteint par défaut depuis le passage à Claude : l'adresse du runner seule ne suffit plus, il faut le rallumer.
+        self.assertFalse({t["key"]: t for t in ai_settings.tiers(values(local_base_url=url))}["local"]["configured"])
+        rows = {t["key"]: t for t in ai_settings.tiers(values(local_base_url=url, tier_local_enabled=1))}
         self.assertTrue(rows["local"]["configured"])
         self.assertEqual(rows["local"]["model"], "ai/gemma4")
         self.assertEqual(rows["local"]["cost_index"], 0)  # pas de coût par jeton, pas d'indice inventé
-        self.assertEqual(ai_settings.default_tier(values(local_base_url="http://x", default_tier="rapide")), "local")
+        only_local = values(local_base_url="http://x", tier_local_enabled=1, default_tier="rapide")
+        self.assertEqual(ai_settings.default_tier(only_local), "local")  # seul niveau offert : il devient le choix
 
     def test_resolve_refuses_clearly_without_the_runner(self):
         with self.assertRaises(AIConfigurationError):
-            resolve_tier(values(), "local")  # rien de configuré du tout
+            resolve_tier(values(tier_local_enabled=1), "local")  # rien de configuré du tout
         with self.assertRaises(TierUnavailable):
             resolve_tier(
-                values(api_key="g"), "local"
+                values(anthropic_api_key="a", tier_local_enabled=1), "local"
             )  # un autre niveau existe : refus net, jamais de remplacement silencieux
 
     def test_known_to_subscriptions_without_a_price(self):

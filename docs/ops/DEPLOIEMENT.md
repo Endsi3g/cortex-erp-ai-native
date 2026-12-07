@@ -58,7 +58,7 @@ Copier `infra/production/site_config.production.json.example` comme référence 
 | Quoi | Où | Pourquoi |
 | --- | --- | --- |
 | Courriel sortant par défaut | *Email Account* | Invitations, vérification d'adresse, rappels, devis |
-| Clé de l'IA | *Cortex AI Settings* | Sans clé, l'assistant ne répond pas |
+| Clé de l'IA (**Anthropic**, depuis le 2026-12-07) | *Cortex AI Settings* › « Clé API Anthropic » (ou clé de site `anthropic_api_key`) | Sans clé, l'assistant ne répond pas (mode démonstration). Voir « Modèles d'IA (Claude) » plus bas |
 | Clés Stripe de chaque société | *Cortex Finance Settings* (par société) | Acompte en ligne; sans clés : instructions manuelles |
 | Webhook Stripe | `https://app.exemple.ca/api/method/cortex_rental.api.v1.quote_share.stripe_webhook` | Confirmation signée des paiements |
 | Politique de mot de passe, verrouillage après échecs, 2FA | *System Settings* | `predeploy` les signale |
@@ -169,6 +169,26 @@ payants (ce projet n'a pas fait l'objet d'un test d'intrusion indépendant).
 | Courriels non reçus | Pas de compte sortant ou SES hors bac à sable | `docs/ops/COURRIEL_SES.md` |
 | Assistant muet | Clé IA absente ou plafond mensuel atteint | *Cortex AI Settings*, rapport *Utilisation IA* |
 
+
+## Modèles d'IA (Claude) — défaut depuis le 2026-12-07
+
+Décision de Kael : **Claude partout**. Les trois niveaux offerts à la personne :
+
+| Niveau | Modèle (identifiant) | Prix par M de jetons (entrée / sortie) | Effort de réflexion envoyé |
+| --- | --- | --- | --- |
+| Cortex Rapide (défaut) | Claude Haiku 5.5 (`claude-haiku-5-5`) | 0,10 $ / 0,50 $ (invite ≤ 100 000 jetons; 0,50 $ / 2,50 $ au-delà) | `low` |
+| Cortex Équilibré | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | 2 $ / 10 $ | `medium` |
+| Cortex Avancé | Claude Opus 5.5 (`claude-opus-5-5`) | 4 $ / 20 $ | `high` |
+
+Prix du tableau officiel de l'API daté du 2026-11-03 : **à revérifier avant chaque offre commerciale**. Le modèle économique du plafond mensuel est aussi Haiku 5.5.
+
+- **Clé** : saisir la clé Anthropic dans *Cortex AI Settings* (champ chiffré) ou `bench --site app.exemple.ca set-config anthropic_api_key sk-ant-…`. **Sans cette clé, aucun niveau n'est offert.** Une clé Gemini seule n'offre plus rien.
+- **Ce que le fournisseur Claude envoie (et n'envoie pas)** : jamais `temperature`, `top_p` ni `top_k` (les modèles 5.5 refusent toute valeur modifiée avec une erreur 400); jamais d'outil forcé; `output_config.effort` selon le niveau; `max_tokens` d'au moins 4 096 (la réflexion consomme ce budget); **cache d'invite automatique** (consignes et outils renvoyés à chaque étape de la boucle d'outils : une lecture en cache coûte une fraction du prix d'entrée; le coût compté par Cortex reste prudent, il ne sous-estime pas); les blocs de réflexion sont renvoyés tels quels dans la boucle d'outils. Un refus des classificateurs de sécurité du fournisseur devient un message clair en français.
+- **Délai** : le champ `timeout_seconds` (60 s) s'applique aux trois niveaux; Opus à effort `high` sur une demande complexe peut le dépasser : relevez-le (le fournisseur le plafonne à 180 s, sous le délai du serveur web).
+- **Sites existants** : `bench migrate` exécute le patch `switch_default_models_to_claude` : le modèle de Rapide et le modèle économique passent à Haiku 5.5 **seulement s'ils valent encore l'ancien défaut Gemini avec ses prix d'origine**; Gemma et Local, s'ils étaient allumés, sont éteints **une seule fois**. Tout autre choix de la personne est laissé tel quel.
+- **Gemma et Cortex Local** : le code est gardé, éteint par défaut. Pour un client qui veut tout garder sur son serveur : cocher « Cortex Local activé » (et régler `cortex_ai_local_base_url`), voir la section suivante.
+- **Pas encore fait** : les appels de repli côté serveur en cas de refus (`fallbacks`, bêta de l'API) ne sont pas activés; à décider avec une vraie clé.
+- **Non éprouvé avec une vraie clé** : la requête et la boucle d'outils sont validées contre un faux serveur qui refuse comme la vraie API (`tests/test_claude_tier.py`); la qualité de Haiku 5.5 sur les outils et les cartes d'action reste à mesurer (`tools/bench/gemma_battery.py`, qui accepte un niveau).
 
 ## Modèle d'IA local (Gemma 4 par Docker Model Runner) et mesure de l'IA (PostHog)
 

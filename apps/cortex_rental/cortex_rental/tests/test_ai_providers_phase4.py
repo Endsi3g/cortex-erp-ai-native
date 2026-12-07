@@ -27,7 +27,14 @@ class TestVerifiedPrices(unittest.TestCase):
             self.assertEqual(
                 (d[f"tier_{tier}_price_input"], d[f"tier_{tier}_price_output"]), (verified["input"], verified["output"])
             )
-        self.assertEqual(d["model"], "gemini-3.8-flash")
+        self.assertEqual(d["model"], "claude-haiku-5-5")
+        self.assertEqual(
+            (d["price_input_per_mtok"], d["price_output_per_mtok"]),
+            (
+                ai_settings.VERIFIED_MODELS["claude-haiku-5-5"]["input"],
+                ai_settings.VERIFIED_MODELS["claude-haiku-5-5"]["output"],
+            ),
+        )
 
     def test_doctype_defaults_follow_the_code_defaults(self):
         import pathlib
@@ -71,7 +78,7 @@ class TestLunaTier(unittest.TestCase):
 
     def test_requesting_an_unconfigured_tier_is_refused_not_replaced(self):
         with self.assertRaises(gateway.TierUnavailable):
-            gateway.resolve_tier(values(api_key="g", tier_luna_enabled=1), "luna")
+            gateway.resolve_tier(values(anthropic_api_key="a", tier_luna_enabled=1), "luna")  # Luna sans clé OpenAI
 
     def test_upcoming_models_are_never_selectable(self):
         self.assertTrue(any(m["label"] == "Gemini 4" for m in ai_settings.UPCOMING_MODELS))

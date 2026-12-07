@@ -32,6 +32,11 @@ Après un changement de code Python : **redémarrer le conteneur** (`docker rest
 développement garde l'ancien code en mémoire (et `pkill` n'existe pas dans l'image).
 Le serveur Docker ne démarre pas tout seul : `dockerd --iptables=false --ip-masq=false --bridge=none &`, puis `docker start mdb rds fb`.
 
+> **Depuis le 2026-12-07, le défaut de l'assistant est Claude** (Haiku 5.5 / Sonnet 5.5 / Opus 5.5), pas Gemini. Le faux serveur
+> `fake_gemini.py` et le harnais E2E (`tools/ui-harness/e2e-ai.mjs`) fixent eux-mêmes le modèle `gemini-3.8-flash` et la clé factice
+> dans les réglages du site : ils fonctionnent comme avant. La requête Claude est prouvée contre un faux serveur dans
+> `apps/cortex_rental/cortex_rental/tests/test_claude_tier.py` (aucune clé Anthropic dans cet environnement).
+
 ## Gemma 4 local (Docker Model Runner) — essai réel du niveau « Cortex Local »
 
 Le plugin `docker model` n'existe pas dans cette installation de Docker : on lance le **conteneur** `docker/model-runner` (moteur llama.cpp, API compatible OpenAI), qui tire lui-même le modèle.

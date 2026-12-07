@@ -382,8 +382,12 @@ class TestEconomyMode(unittest.TestCase):
         from cortex_rental.services.ai import settings as ai_settings
 
         d = ai_settings.DEFAULTS
-        self.assertLess(d["economy_price_output_per_mtok"], d["price_output_per_mtok"])
-        self.assertLess(d["economy_price_input_per_mtok"], d["price_input_per_mtok"])
+        # Au plafond, le modèle économique ne coûte jamais PLUS qu'aucun niveau (Rapide et lui sont tous deux Haiku 5.5 : égaux).
+        for tier in ("equilibre", "avance"):
+            self.assertLess(d["economy_price_output_per_mtok"], d[f"tier_{tier}_price_output"])
+            self.assertLess(d["economy_price_input_per_mtok"], d[f"tier_{tier}_price_input"])
+        self.assertLessEqual(d["economy_price_output_per_mtok"], d["price_output_per_mtok"])
+        self.assertLessEqual(d["economy_price_input_per_mtok"], d["price_input_per_mtok"])
 
 
 class TestFreshSiteGetsAICostControls(unittest.TestCase):
@@ -459,7 +463,7 @@ class TestPolicyAndDoctypes(unittest.TestCase):
         spec = load("doctype", "cortex_ai_settings", "cortex_ai_settings.json")
         fields = {f["fieldname"]: f for f in spec["fields"]}
         self.assertEqual(fields["api_key"]["fieldtype"], "Password")
-        self.assertEqual(fields["model"]["default"], "gemini-3.8-flash")
+        self.assertEqual(fields["model"]["default"], "claude-haiku-5-5")
         self.assertEqual({p["role"] for p in spec["permissions"]}, {"System Manager"})
         self.assertEqual(spec["issingle"], 1)
 

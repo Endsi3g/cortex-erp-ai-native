@@ -30,10 +30,15 @@ class TestTierAvailability(unittest.TestCase):
         with self.assertRaises(AIConfigurationError):
             resolve_tier(values(), None)
 
-    def test_gemini_key_offers_rapide_and_gemma_which_share_the_key(self):
+    def test_a_gemini_key_alone_offers_nothing_since_claude_is_the_default_and_gemma_is_off(self):
         v = values(api_key="g")
-        self.assertEqual([t["key"] for t in ai_settings.tiers(v) if t["configured"]], ["rapide", "gemma"])
-        self.assertEqual(ai_settings.default_tier(v), "rapide")  # Gemma n'est jamais le choix par défaut
+        self.assertEqual([t["key"] for t in ai_settings.tiers(v) if t["configured"]], [])
+        # Un site qui rallume Gemma : le niveau partage la clé Gemini, mais n'est jamais le choix par défaut devant Claude.
+        v = values(api_key="g", anthropic_api_key="a", tier_gemma_enabled=1)
+        self.assertEqual(
+            [t["key"] for t in ai_settings.tiers(v) if t["configured"]], ["rapide", "equilibre", "avance", "gemma"]
+        )
+        self.assertEqual(ai_settings.default_tier(v), "rapide")
 
     def test_both_keys_offer_three_levels_priced_differently(self):
         v = values(api_key="g", anthropic_api_key="a")
@@ -51,14 +56,18 @@ class TestTierAvailability(unittest.TestCase):
         self.assertFalse({t["key"]: t for t in ai_settings.tiers(v)}["avance"]["configured"])
 
     def test_default_falls_back_to_first_available(self):
-        v = values(anthropic_api_key="a", default_tier="rapide")
+        v = values(anthropic_api_key="a", default_tier="rapide", tier_rapide_enabled=0)
         self.assertEqual(ai_settings.default_tier(v), "equilibre")
 
     def test_requested_tier_without_key_is_refused_not_swapped(self):
-        v = values(api_key="g")
+        v = values(anthropic_api_key="a", tier_avance_enabled=0)
         with self.assertRaises(TierUnavailable) as raised:
             resolve_tier(v, "avance")
         self.assertIn("Cortex Avancé", str(raised.exception))
+        with self.assertRaises(
+            AIConfigurationError
+        ):  # une clé Gemini seule n'offre aucun niveau (Claude est le défaut)
+            resolve_tier(values(api_key="g"), "avance")
 
     def test_resolve_picks_requested_tier(self):
         v = values(api_key="g", anthropic_api_key="a")
@@ -85,7 +94,8 @@ class TestProviders(unittest.TestCase):
         )
         self.assertEqual(body["model"], "claude-sonnet-5-5")
         self.assertEqual(body["system"], "sys")
-        self.assertEqual(body["max_tokens"], 500)
+        self.assertEqual(body["max_tokens"], 4096)  # plancher : la réflexion consomme du budget de max_tokens
+        self.assertNotIn("temperature", body)  # les modèles Claude 5.5 refusent toute valeur modifiée
         self.assertEqual(body["tools"][0]["input_schema"], {"type": "object"})
         self.assertNotIn("api_key", json.dumps(body))
 

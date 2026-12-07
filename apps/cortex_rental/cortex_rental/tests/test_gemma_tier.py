@@ -29,16 +29,19 @@ class TestGemmaTier(unittest.TestCase):
 
     def test_tier_needs_the_gemini_key_and_is_never_the_default(self):
         self.assertFalse({t["key"]: t for t in ai_settings.tiers(values())}["gemma"]["configured"])
-        rows = {t["key"]: t for t in ai_settings.tiers(values(api_key="g"))}
+        # Éteint par défaut depuis le passage à Claude : sans l'avoir rallumé, aucune clé ne l'offre.
+        self.assertFalse({t["key"]: t for t in ai_settings.tiers(values(api_key="g"))}["gemma"]["configured"])
+        rows = {t["key"]: t for t in ai_settings.tiers(values(api_key="g", tier_gemma_enabled=1))}
         self.assertTrue(rows["gemma"]["configured"])
         self.assertEqual(rows["gemma"]["model"], "gemma-4-26b-a4b-it")
         self.assertEqual(
-            ai_settings.default_tier(values(api_key="g", default_tier="gemma")), "gemma"
+            ai_settings.default_tier(values(api_key="g", tier_gemma_enabled=1, default_tier="gemma")), "gemma"
         )  # choix explicite permis
-        self.assertEqual(ai_settings.default_tier(values(api_key="g")), "rapide")
+        both = values(api_key="g", anthropic_api_key="a", tier_gemma_enabled=1)
+        self.assertEqual(ai_settings.default_tier(both), "rapide")  # jamais Gemma par défaut devant Claude
 
     def test_price_is_unconfirmed_and_says_so(self):
-        row = {t["key"]: t for t in ai_settings.tiers(values(api_key="g"))}["gemma"]
+        row = {t["key"]: t for t in ai_settings.tiers(values(api_key="g", tier_gemma_enabled=1))}["gemma"]
         self.assertEqual((row["price_input_per_mtok"], row["price_output_per_mtok"]), (0.0, 0.0))
         self.assertEqual(row["cost_index"], 0)  # pas d'indice de coût inventé
         self.assertIn("non confirmé", ai_settings.VERIFIED_MODELS["gemma-4-26b-a4b-it"]["note"].lower())
@@ -48,10 +51,10 @@ class TestGemmaTier(unittest.TestCase):
             with self.assertRaises(
                 TierUnavailable
             ):  # refusé clairement, jamais remplacé en silence par un autre modèle
-                resolve_tier(values(api_key="g", **over), "gemma")
+                resolve_tier(values(api_key="g", anthropic_api_key="a", **{"tier_gemma_enabled": 1, **over}), "gemma")
 
     def test_resolve_picks_the_gemma_model(self):
-        tier = resolve_tier(values(api_key="g"), "gemma")
+        tier = resolve_tier(values(api_key="g", tier_gemma_enabled=1), "gemma")
         self.assertEqual(tier["model"], "gemma-4-26b-a4b-it")
 
     def test_gemma_is_a_known_subscription_tier_but_has_no_price_in_the_catalog(self):

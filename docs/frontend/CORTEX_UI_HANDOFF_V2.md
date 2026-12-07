@@ -822,6 +822,49 @@ Ce que chaque cas vérifie : bon outil (tout outil légitime accepté pour la m�
 2. **Voie rapide sans modèle : à demander d'abord, rien à ajouter maintenant.** **Non construite.** À rouvrir avec Kael avant tout travail (réponse directe par l'outil seul, zéro jeton, pour les demandes de comptage et de liste simples).
 3. Fiches de démonstration à catégories hors liste : **pas encore tranché** (voir le bilan ci-dessus).
 
+## Phase 19 (PLAN, écrit avant le travail, 2026-12-07) : passer de Gemma à Claude
+
+Décision de Kael (2026-12-07) : « on va switcher de Gemma à Claude ». Choix confirmés : **Claude partout** (Rapide = Haiku 5.5, Équilibré = Sonnet 5.5, Avancé = Opus 5.5, défaut = Rapide, Luna éteint) et **Gemma / Cortex Local éteints par défaut, code gardé** (réversible; rien n'est supprimé).
+
+**Constat qui rend le chantier non trivial** (relu dans la référence officielle de l'API, pas de mémoire) : le fournisseur Anthropic existant envoie **toujours `temperature`** (0,2 par défaut). Haiku 5.5, Sonnet 5.5 et Opus 5.5 **rejettent** une valeur modifiée (**erreur 400**) : sans correction, l'assistant serait cassé sur les trois niveaux. Autres règles des modèles 5.5 prises en compte : réflexion toujours active (blocs de réflexion à renvoyer **tels quels** dans la boucle d'outils : c'est déjà le cas via `raw`), `tool_choice` forcé interdit (on ne le force jamais), `max_tokens` à ne pas sous-dimensionner (la réflexion compte dedans), arrêt `refusal` à traiter proprement.
+
+**Ce que je fais**
+1. **Fournisseur Claude** : plus jamais de `temperature`; effort de réflexion par famille (`output_config.effort` : Haiku `low`, Sonnet `medium`, Opus `high` — frugal en jetons, puissance seulement où elle sert); plancher de `max_tokens` à 4 096 (la réflexion consomme du budget); **cache d'invite** automatique (consignes + 26 outils renvoyés à chaque étape de la boucle : lecture en cache à ~5 % du prix); comptage des jetons qui inclut les jetons de cache (jamais sous-estimé); arrêt `refusal` → message français clair.
+2. **Réglages par défaut** : Rapide = `claude-haiku-5-5` (0,10 $ / 0,50 $ par M de jetons, prix publiés), modèle économique du plafond = Haiku 5.5, Gemma et Local éteints. Sonnet 5.5 (2 $ / 10 $) et Opus 5.5 (4 $ / 20 $) l'étaient déjà. **Patch** pour les sites existants : ne remplace que les valeurs encore égales à l'ancien défaut Gemini (une personne qui a choisi autre chose n'est pas touchée) et éteint Gemma / Local une seule fois (rallumables).
+3. **Épreuve du protocole sans clé** : un faux serveur Anthropic dans les tests qui refuse comme la vraie API (`temperature`, `top_p`, `top_k`, `tool_choice` forcé, blocs de réflexion modifiés, historique non alterné, `tool_use` sans `tool_result`), pour prouver que la requête et la boucle d'outils sont valides.
+4. Documentation (clé, modèles, prix, effort, cache) + bilan ici.
+
+**Ce qui ne sera PAS prouvé** : aucune clé Anthropic dans cet environnement, donc **aucun appel réel à Claude** : le protocole est validé contre un faux serveur fidèle aux règles publiées, pas contre l'API. La qualité de Haiku 5.5 sur les 26 outils et les cartes d'action reste à mesurer avec une vraie clé (la batterie `gemma_battery.py` s'y adapte avec `model_tier`). Les appels de repli côté serveur (`fallbacks`, bêta) ne sont pas activés : décision à prendre avec une vraie clé.
+
+### Phase 19 — bilan (fait, 2026-12-07) : passage de Gemma à Claude
+
+**Fait** (code, tests locaux, documentation) :
+- **Fournisseur Claude corrigé pour les modèles 5.5** : plus de `temperature`/`top_p`/`top_k` (**l'ancien code les envoyait toujours : erreur 400 certaine sur Haiku, Sonnet et Opus 5.5**); jamais d'outil forcé; `output_config.effort` par famille (Haiku `low`, Sonnet `medium`, Opus `high`; rien pour les anciens modèles qui le refusent); `max_tokens` d'au moins 4 096; cache d'invite automatique; jetons de cache comptés comme entrée (coût jamais sous-estimé); arrêt `refusal` → message français; blocs de réflexion renvoyés tels quels (déjà le cas via `raw`, maintenant testé).
+- **Défauts** : Rapide = `claude-haiku-5-5` (0,10 $ / 0,50 $), Équilibré = Sonnet 5.5 (2 $ / 10 $), Avancé = Opus 5.5 (4 $ / 20 $), modèle économique du plafond = Haiku 5.5; Luna, Gemma, Local **éteints** (code gardé). Valeurs dans `settings.py` **et** dans le DocType (cohérence testée). Libellés de la clé : « Clé API Anthropic (Claude) » requise pour tous les niveaux; « Clé API Gemini (Google) » seulement pour Gemini/Gemma.
+- **Patch `switch_default_models_to_claude`** (exécuté par `bench migrate`, et en dernier sur un site neuf) : ne remplace que ce qui vaut encore l'ancien défaut Gemini avec ses prix d'origine; éteint Gemma/Local une seule fois. Fonction pure testée (choix de la personne jamais touché).
+- **Épreuve du protocole** (`test_claude_tier.py`, 21 tests) : faux serveur Anthropic qui **refuse** comme la vraie API (champs interdits, `tool_choice` forcé, rôles non alternés, historique ou blocs de réflexion modifiés, `tool_use` sans `tool_result`), boucle d'outils complète acceptée pour Haiku, Sonnet et Opus; preuve que l'ancienne forme de requête aurait été refusée (400).
+- Suite locale hors banc : **838 tests OK**. 13 tests qui supposaient les anciens défauts (Rapide = Gemini, Gemma/Local allumés, `temperature` dans la requête) ont été **mis à jour** pour exprimer la nouvelle vérité, sans en affaiblir l'intention (ex. : une clé Gemini seule n'offre plus aucun niveau; le modèle économique n'est pas plus cher qu'aucun niveau, et égal à Rapide).
+- Documentation : `docs/ops/DEPLOIEMENT.md` (section « Modèles d'IA (Claude) »), `docs/architecture/COUTS_API.md` (section 0), `tools/bench/README.md`, CHANGELOG.
+
+**Pas fait / pas prouvé (dit franchement)**
+1. **Aucun appel réel à Claude** : pas de clé Anthropic ici. La requête est valide *selon les règles publiées* (faux serveur), pas validée par l'API. **Premier geste après avoir saisi la clé : un appel de bout en bout par niveau** (`tools/bench/gemma_battery.py` accepte `model_tier`; le parcours `local-visual.mjs` choisit « Cortex Local » : à adapter pour « Cortex Rapide » avant usage).
+2. **Banc Frappe/Docker non relancé** (consigne de Kael : ne pas ouvrir Docker) : les tests live (bench) de cette phase n'ont **pas** été rejoués; le patch n'a été exécuté que par sa fonction pure. Faire `bench migrate` puis la suite complète sur un banc avant de déployer.
+3. **Qualité de Haiku 5.5** sur les 26 outils et les cartes d'action : **inconnue**. C'est le risque principal du choix « Rapide par défaut » (la batterie de 29 cas de la phase 18 est faite pour le mesurer).
+4. **Appels de repli côté serveur** (`fallbacks`, bêta) non activés : à décider avec une vraie clé.
+5. **Coût par société non recalculé** (`COUTS_API.md` §4 reste l'estimation Gemini).
+6. Le profil compact (outils choisis par mots-clés) reste réservé à Gemma/Local; Claude utilise le profil complet (26 outils) : le cache d'invite rend ce préfixe peu coûteux d'un appel à l'autre.
+7. Le harnais E2E (`e2e-ai.mjs`) fixe lui-même Gemini + faux serveur : inchangé, mais **il ne teste pas Claude**.
+
+## Phase 20 (PLAN, écrit avant le travail, 2026-12-07) : tutoriel illustré de bout en bout
+
+Demande de Kael : « ouvre l'aperçu actuel, crée un tuto avec screenshots afin d'utiliser l'app end to end : les fonctionnalités et ce qui peut être accompli ».
+
+**Ce qui est vrai de l'environnement** : le conteneur a été remplacé; le banc Frappe/ERPNext (Docker) n'existe plus. **Kael autorise cette fois de rouvrir Docker.** Je reconstruis le banc selon `tools/bench/README.md` (images par le miroir de Google, site `cortex.localhost`, données de démonstration), je lance le Desk, et je parcours l'application **comme une vraie personne** avec Chromium (captures du vrai Desk, pas de maquette).
+
+**Ce que je livre** : `docs/tutoriel/TUTORIEL_CORTEX.md` (français du Québec) + `docs/tutoriel/img/*.png`. Un parcours en étapes numérotées, chacune avec sa capture : connexion et accueil, visite guidée, Assistant IA (lire, demander, approuver, annuler), catalogue et disponibilité, du devis à la facture (devis → réservation → contrat → sortie → retour → facture → paiement), clients, finances et statistiques, administration (modèles de secteur, structure), compte et paramètres; pour chaque page, **ce qu'on peut y accomplir**. Un tableau « ce que l'application permet » et une section « limites et ce qui n'est pas encore livré ».
+
+**Règles d'honnêteté** : (1) les captures montrent ce qui existe réellement ce jour-là sur le banc; je ne décris aucune fonction que je n'ai pas vue à l'écran; (2) **l'Assistant IA est montré avec un faux modèle** (serveur de simulation fidèle au protocole), pas avec Claude : aucune clé Anthropic ici; le tutoriel le dit à l'endroit exact; (3) les données sont des données de démonstration; (4) une étape qui échoue ou qui n'existe pas est écrite telle quelle (« non disponible »), pas contournée.
+
 ## Phase 11 (faite, 2026-10-11) : parcours d'entrée — décisions de Kael (2026-10-10), construit directement (« oublie la maquette »)
 
 **Règle générale (Kael) : l'IA aide, elle ne fait pas à la place de la personne, et l'application reste légère en jetons. « Déterministe d'abord » :** tout ce qui peut se faire sans modèle (modèles de secteur, listes, validations, textes d'aide, visite guidée) est codé en dur; le modèle n'est appelé que sur demande explicite, **jamais au chargement d'une page**. **Aucune IA dans l'onboarding ni dans la visite guidée.**

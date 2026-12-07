@@ -90,9 +90,9 @@
       "fieldname": "model",
       "fieldtype": "Data",
       "label": "Modèle",
-      "default": "gemini-3.8-flash",
+      "default": "claude-haiku-5-5",
       "reqd": 1,
-      "description": "Identifiant exact chez le fournisseur (Google : commence par « gemini- »). Pour passer à une version plus récente, changez seulement ce champ."
+      "description": "Identifiant exact chez le fournisseur (Anthropic : commence par « claude- »; Google : « gemini- »). Pour passer à une version plus récente, changez seulement ce champ. Défaut : Claude Haiku 5.5."
     },
     {
       "fieldname": "fallback_model",
@@ -107,8 +107,8 @@
     {
       "fieldname": "api_key",
       "fieldtype": "Password",
-      "label": "Clé API",
-      "description": "Stockée chiffrée, jamais envoyée au navigateur. À défaut, la clé « gemini_api_key » de la configuration du site est utilisée."
+      "label": "Clé API Gemini (Google)",
+      "description": "Seulement pour Gemini et Cortex Gemma (éteint par défaut depuis le passage à Claude). Stockée chiffrée, jamais envoyée au navigateur. À défaut, la clé « gemini_api_key » de la configuration du site est utilisée."
     },
     {
       "fieldname": "temperature",
@@ -153,21 +153,21 @@
       "fieldname": "sb_budget",
       "fieldtype": "Section Break",
       "label": "Prix et plafond mensuel par défaut",
-      "description": "Prix de gemini-3.8-flash (USD par million de jetons, tarif affiché jusqu'au 31 déc. 2026) et plafond proposé de 60 $ par société et par mois : voir docs/architecture/COUTS_API.md. 0 = aucun plafond."
+      "description": "Prix du modèle par défaut (Claude Haiku 5.5 : 0,10 $ en entrée et 0,50 $ en sortie par million de jetons pour une invite de 100 000 jetons ou moins; au-delà, 0,50 $ et 2,50 $) et plafond proposé de 60 $ par société et par mois : voir docs/architecture/COUTS_API.md. 0 = aucun plafond."
     },
     {
       "fieldname": "price_input_per_mtok",
       "fieldtype": "Currency",
       "label": "Prix par million de jetons en entrée ($)",
       "precision": "4",
-      "default": "0.75"
+      "default": "0.1"
     },
     {
       "fieldname": "price_output_per_mtok",
       "fieldtype": "Currency",
       "label": "Prix par million de jetons en sortie ($)",
       "precision": "4",
-      "default": "3.75"
+      "default": "0.5"
     },
     {
       "fieldname": "cb_budget",
@@ -195,7 +195,7 @@
       "fieldname": "economy_model",
       "fieldtype": "Data",
       "label": "Modèle économique",
-      "default": "gemini-3.1-flash-lite"
+      "default": "claude-haiku-5-5"
     },
     {
       "fieldname": "economy_cap_percent",
@@ -212,14 +212,14 @@
       "fieldtype": "Currency",
       "label": "Prix entrée du modèle économique ($ / M jetons)",
       "precision": "4",
-      "default": "0.25"
+      "default": "0.1"
     },
     {
       "fieldname": "economy_price_output_per_mtok",
       "fieldtype": "Currency",
       "label": "Prix sortie du modèle économique ($ / M jetons)",
       "precision": "4",
-      "default": "1.5"
+      "default": "0.5"
     },
     {
       "fieldname": "sb_companies",
@@ -249,7 +249,7 @@
       "fieldname": "anthropic_api_key",
       "fieldtype": "Password",
       "label": "Clé API Anthropic (Claude)",
-      "description": "Requise pour les niveaux Équilibré et Avancé. Elle ne quitte jamais le serveur."
+      "description": "Requise pour tous les niveaux Claude (Rapide, Équilibré, Avancé), donc pour l'assistant. Elle ne quitte jamais le serveur."
     },
     {
       "fieldname": "tier_rapide_enabled",
@@ -356,7 +356,7 @@
       "fieldname": "tier_gemma_enabled",
       "fieldtype": "Check",
       "label": "Cortex Gemma activé",
-      "default": "1",
+      "default": "0",
       "description": "Gemma 4 (modèle ouvert de Google) par l'API Gemini : utilise la clé Gemini ci-dessus. Les appels d'outils sont moins éprouvés qu'avec Gemini."
     },
     {
@@ -393,7 +393,7 @@
       "fieldname": "tier_local_enabled",
       "fieldtype": "Check",
       "label": "Cortex Local activé",
-      "default": "1",
+      "default": "0",
       "description": "Gemma 4 qui tourne sur votre serveur (Docker Model Runner). Offert seulement si la clé de site cortex_ai_local_base_url est réglée (adresse du runner, p. ex. http://127.0.0.1:12434/engines/v1)."
     },
     {
