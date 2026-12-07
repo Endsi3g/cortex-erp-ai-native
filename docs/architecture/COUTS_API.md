@@ -3,6 +3,18 @@
 Recherche faite le 2026-10-05 sur les pages officielles des fournisseurs. **Les prix changent** : les valeurs ci-dessous
 sont à revérifier avant de les figer dans une offre. Montants en dollars US sauf indication (Google et Resend facturent en USD).
 
+## 0. Mise à jour du 2026-12-07 : l'assistant passe à Claude (décision de Kael)
+
+Les sections 1, 4 et 5 ci-dessous décrivent la décision du 2026-10-05 (Gemini) : **elles ne sont plus le défaut**. Prix de l'API Claude (tableau officiel daté du 2026-11-03, par million de jetons, **à revérifier avant toute offre**) :
+
+| Niveau Cortex | Modèle | Entrée | Sortie | Remarque |
+| --- | --- | --- | --- | --- |
+| Rapide (défaut) et modèle économique du plafond | Claude Haiku 5.5 | 0,10 $ | 0,50 $ | Prix pour une invite de 100 000 jetons ou moins; 0,50 $ / 2,50 $ au-delà |
+| Équilibré | Claude Sonnet 5.5 | 2,00 $ | 10,00 $ | Lecture en cache : 0,10 $ |
+| Avancé | Claude Opus 5.5 | 4,00 $ | 20,00 $ | Lecture en cache : 0,20 $ |
+
+Ce que cela change : (1) Rapide devient **moins cher** que Gemini 3.8 Flash (0,10 $ / 0,50 $ contre 0,75 $ / 3,75 $), Équilibré et Avancé étaient déjà Claude; (2) le cache d'invite est demandé à chaque appel, ce qui réduit le coût des étapes d'une boucle d'outils; (3) au plafond mensuel, le modèle économique est Haiku 5.5, donc **égal** à Rapide : le plafond ne réduit le coût que pour les sociétés qui utilisent Équilibré ou Avancé. **L'estimation du coût par société (section 4) n'a pas été recalculée** avec ces prix et le profil de jetons mesuré (≈ 1 500 jetons d'entrée par demande avec le profil compact; ≈ 5 000 avec le profil complet des 26 outils, que Claude utilise) : à refaire avec des mesures réelles sur une clé Anthropic.
+
 ## 1. Modèle IA : Gemini (source : ai.google.dev/gemini-api/docs/pricing)
 
 | Modèle | Entrée / 1 M jetons | Sortie / 1 M jetons | Lot (batch) | Remarque |
