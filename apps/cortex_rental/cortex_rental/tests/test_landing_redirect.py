@@ -21,9 +21,7 @@ class TestLandingRedirectHooks(unittest.TestCase):
 
     def test_root_website_redirect_is_configured_with_status_302(self):
         rules = [
-            r
-            for r in getattr(hooks, "website_redirects", [])
-            if r.get("source") == "/" and r.get("target") == "/app"
+            r for r in getattr(hooks, "website_redirects", []) if r.get("source") == "/" and r.get("target") == "/app"
         ]
         self.assertEqual(len(rules), 1)
         rule = rules[0]
@@ -31,11 +29,7 @@ class TestLandingRedirectHooks(unittest.TestCase):
 
     def test_root_redirect_pattern_matches_only_root_path(self):
         # Reproduction exacte de l'algorithme Frappe de resolve_redirect
-        rule = next(
-            r
-            for r in hooks.website_redirects
-            if r.get("source") == "/" and r.get("target") == "/app"
-        )
+        rule = next(r for r in hooks.website_redirects if r.get("source") == "/" and r.get("target") == "/app")
         pattern = rule["source"].strip("/ ") + "$"
 
         # La racine (chemin vide après découpage dans Frappe) doit matcher
