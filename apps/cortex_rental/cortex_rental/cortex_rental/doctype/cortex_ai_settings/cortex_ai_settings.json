@@ -107,8 +107,8 @@
     {
       "fieldname": "api_key",
       "fieldtype": "Password",
-      "label": "Clé API",
-      "description": "Stockée chiffrée, jamais envoyée au navigateur. À défaut, la clé « gemini_api_key » de la configuration du site est utilisée."
+      "label": "Clé API Gemini (Google)",
+      "description": "Seulement pour Gemini et Cortex Gemma (éteint par défaut depuis le passage à Claude). Stockée chiffrée, jamais envoyée au navigateur. À défaut, la clé « gemini_api_key » de la configuration du site est utilisée."
     },
     {
       "fieldname": "temperature",
@@ -249,7 +249,7 @@
       "fieldname": "anthropic_api_key",
       "fieldtype": "Password",
       "label": "Clé API Anthropic (Claude)",
-      "description": "Requise pour les niveaux Équilibré et Avancé. Elle ne quitte jamais le serveur."
+      "description": "Requise pour tous les niveaux Claude (Rapide, Équilibré, Avancé), donc pour l'assistant. Elle ne quitte jamais le serveur."
     },
     {
       "fieldname": "tier_rapide_enabled",

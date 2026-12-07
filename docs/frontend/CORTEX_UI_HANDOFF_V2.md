@@ -836,6 +836,25 @@ Décision de Kael (2026-12-07) : « on va switcher de Gemma à Claude ». Choix 
 
 **Ce qui ne sera PAS prouvé** : aucune clé Anthropic dans cet environnement, donc **aucun appel réel à Claude** : le protocole est validé contre un faux serveur fidèle aux règles publiées, pas contre l'API. La qualité de Haiku 5.5 sur les 26 outils et les cartes d'action reste à mesurer avec une vraie clé (la batterie `gemma_battery.py` s'y adapte avec `model_tier`). Les appels de repli côté serveur (`fallbacks`, bêta) ne sont pas activés : décision à prendre avec une vraie clé.
 
+### Phase 19 — bilan (fait, 2026-12-07) : passage de Gemma à Claude
+
+**Fait** (code, tests locaux, documentation) :
+- **Fournisseur Claude corrigé pour les modèles 5.5** : plus de `temperature`/`top_p`/`top_k` (**l'ancien code les envoyait toujours : erreur 400 certaine sur Haiku, Sonnet et Opus 5.5**); jamais d'outil forcé; `output_config.effort` par famille (Haiku `low`, Sonnet `medium`, Opus `high`; rien pour les anciens modèles qui le refusent); `max_tokens` d'au moins 4 096; cache d'invite automatique; jetons de cache comptés comme entrée (coût jamais sous-estimé); arrêt `refusal` → message français; blocs de réflexion renvoyés tels quels (déjà le cas via `raw`, maintenant testé).
+- **Défauts** : Rapide = `claude-haiku-5-5` (0,10 $ / 0,50 $), Équilibré = Sonnet 5.5 (2 $ / 10 $), Avancé = Opus 5.5 (4 $ / 20 $), modèle économique du plafond = Haiku 5.5; Luna, Gemma, Local **éteints** (code gardé). Valeurs dans `settings.py` **et** dans le DocType (cohérence testée). Libellés de la clé : « Clé API Anthropic (Claude) » requise pour tous les niveaux; « Clé API Gemini (Google) » seulement pour Gemini/Gemma.
+- **Patch `switch_default_models_to_claude`** (exécuté par `bench migrate`, et en dernier sur un site neuf) : ne remplace que ce qui vaut encore l'ancien défaut Gemini avec ses prix d'origine; éteint Gemma/Local une seule fois. Fonction pure testée (choix de la personne jamais touché).
+- **Épreuve du protocole** (`test_claude_tier.py`, 21 tests) : faux serveur Anthropic qui **refuse** comme la vraie API (champs interdits, `tool_choice` forcé, rôles non alternés, historique ou blocs de réflexion modifiés, `tool_use` sans `tool_result`), boucle d'outils complète acceptée pour Haiku, Sonnet et Opus; preuve que l'ancienne forme de requête aurait été refusée (400).
+- Suite locale hors banc : **838 tests OK**. 13 tests qui supposaient les anciens défauts (Rapide = Gemini, Gemma/Local allumés, `temperature` dans la requête) ont été **mis à jour** pour exprimer la nouvelle vérité, sans en affaiblir l'intention (ex. : une clé Gemini seule n'offre plus aucun niveau; le modèle économique n'est pas plus cher qu'aucun niveau, et égal à Rapide).
+- Documentation : `docs/ops/DEPLOIEMENT.md` (section « Modèles d'IA (Claude) »), `docs/architecture/COUTS_API.md` (section 0), `tools/bench/README.md`, CHANGELOG.
+
+**Pas fait / pas prouvé (dit franchement)**
+1. **Aucun appel réel à Claude** : pas de clé Anthropic ici. La requête est valide *selon les règles publiées* (faux serveur), pas validée par l'API. **Premier geste après avoir saisi la clé : un appel de bout en bout par niveau** (`tools/bench/gemma_battery.py` accepte `model_tier`; le parcours `local-visual.mjs` choisit « Cortex Local » : à adapter pour « Cortex Rapide » avant usage).
+2. **Banc Frappe/Docker non relancé** (consigne de Kael : ne pas ouvrir Docker) : les tests live (bench) de cette phase n'ont **pas** été rejoués; le patch n'a été exécuté que par sa fonction pure. Faire `bench migrate` puis la suite complète sur un banc avant de déployer.
+3. **Qualité de Haiku 5.5** sur les 26 outils et les cartes d'action : **inconnue**. C'est le risque principal du choix « Rapide par défaut » (la batterie de 29 cas de la phase 18 est faite pour le mesurer).
+4. **Appels de repli côté serveur** (`fallbacks`, bêta) non activés : à décider avec une vraie clé.
+5. **Coût par société non recalculé** (`COUTS_API.md` §4 reste l'estimation Gemini).
+6. Le profil compact (outils choisis par mots-clés) reste réservé à Gemma/Local; Claude utilise le profil complet (26 outils) : le cache d'invite rend ce préfixe peu coûteux d'un appel à l'autre.
+7. Le harnais E2E (`e2e-ai.mjs`) fixe lui-même Gemini + faux serveur : inchangé, mais **il ne teste pas Claude**.
+
 ## Phase 11 (faite, 2026-10-11) : parcours d'entrée — décisions de Kael (2026-10-10), construit directement (« oublie la maquette »)
 
 **Règle générale (Kael) : l'IA aide, elle ne fait pas à la place de la personne, et l'application reste légère en jetons. « Déterministe d'abord » :** tout ce qui peut se faire sans modèle (modèles de secteur, listes, validations, textes d'aide, visite guidée) est codé en dur; le modèle n'est appelé que sur demande explicite, **jamais au chargement d'une page**. **Aucune IA dans l'onboarding ni dans la visite guidée.**
