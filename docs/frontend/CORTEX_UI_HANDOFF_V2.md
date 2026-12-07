@@ -855,6 +855,16 @@ Décision de Kael (2026-12-07) : « on va switcher de Gemma à Claude ». Choix 
 6. Le profil compact (outils choisis par mots-clés) reste réservé à Gemma/Local; Claude utilise le profil complet (26 outils) : le cache d'invite rend ce préfixe peu coûteux d'un appel à l'autre.
 7. Le harnais E2E (`e2e-ai.mjs`) fixe lui-même Gemini + faux serveur : inchangé, mais **il ne teste pas Claude**.
 
+## Phase 20 (PLAN, écrit avant le travail, 2026-12-07) : tutoriel illustré de bout en bout
+
+Demande de Kael : « ouvre l'aperçu actuel, crée un tuto avec screenshots afin d'utiliser l'app end to end : les fonctionnalités et ce qui peut être accompli ».
+
+**Ce qui est vrai de l'environnement** : le conteneur a été remplacé; le banc Frappe/ERPNext (Docker) n'existe plus. **Kael autorise cette fois de rouvrir Docker.** Je reconstruis le banc selon `tools/bench/README.md` (images par le miroir de Google, site `cortex.localhost`, données de démonstration), je lance le Desk, et je parcours l'application **comme une vraie personne** avec Chromium (captures du vrai Desk, pas de maquette).
+
+**Ce que je livre** : `docs/tutoriel/TUTORIEL_CORTEX.md` (français du Québec) + `docs/tutoriel/img/*.png`. Un parcours en étapes numérotées, chacune avec sa capture : connexion et accueil, visite guidée, Assistant IA (lire, demander, approuver, annuler), catalogue et disponibilité, du devis à la facture (devis → réservation → contrat → sortie → retour → facture → paiement), clients, finances et statistiques, administration (modèles de secteur, structure), compte et paramètres; pour chaque page, **ce qu'on peut y accomplir**. Un tableau « ce que l'application permet » et une section « limites et ce qui n'est pas encore livré ».
+
+**Règles d'honnêteté** : (1) les captures montrent ce qui existe réellement ce jour-là sur le banc; je ne décris aucune fonction que je n'ai pas vue à l'écran; (2) **l'Assistant IA est montré avec un faux modèle** (serveur de simulation fidèle au protocole), pas avec Claude : aucune clé Anthropic ici; le tutoriel le dit à l'endroit exact; (3) les données sont des données de démonstration; (4) une étape qui échoue ou qui n'existe pas est écrite telle quelle (« non disponible »), pas contournée.
+
 ## Phase 11 (faite, 2026-10-11) : parcours d'entrée — décisions de Kael (2026-10-10), construit directement (« oublie la maquette »)
 
 **Règle générale (Kael) : l'IA aide, elle ne fait pas à la place de la personne, et l'application reste légère en jetons. « Déterministe d'abord » :** tout ce qui peut se faire sans modèle (modèles de secteur, listes, validations, textes d'aide, visite guidée) est codé en dur; le modèle n'est appelé que sur demande explicite, **jamais au chargement d'une page**. **Aucune IA dans l'onboarding ni dans la visite guidée.**
